@@ -1,3 +1,28 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  onSnapshot,
+} from "https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBqmuWnB9ZytXzhXNJ0t6sYVfMBmECu_ug",
+  authDomain: "jovanstosic-workout-tracker.firebaseapp.com",
+  projectId: "jovanstosic-workout-tracker",
+  storageBucket: "jovanstosic-workout-tracker.firebasestorage.app",
+  messagingSenderId: "188462753990",
+  appId: "1:188462753990:web:e910f46bfe3f099f0a8fc7",
+};
+
+// Restricted by Firestore rules to only this document ID — see project README.
+const SYNC_DOC_ID = "workout-sync-7893a1c5d0cf884aa6f03017ba582d6a";
+
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getFirestore(firebaseApp);
+const syncDocRef = doc(db, "syncData", SYNC_DOC_ID);
+
 const STORAGE_KEY = "workouts";
 const PROGRAM_KEY = "program";
 
@@ -135,6 +160,7 @@ function addWorkout(workout) {
   workouts.push(workout);
   saveWorkouts(workouts);
   renderWorkouts();
+  pushStateToCloud();
 }
 
 function removeWorkout(index) {
@@ -142,6 +168,55 @@ function removeWorkout(index) {
   workouts.splice(index, 1);
   saveWorkouts(workouts);
   renderWorkouts();
+  pushStateToCloud();
+}
+
+function pushStateToCloud() {
+  setDoc(syncDocRef, {
+    workouts: loadWorkouts(),
+    program: loadProgram(),
+    updatedAt: Date.now(),
+  }).catch((error) => console.error("Failed to sync to cloud:", error));
+}
+
+function applyCloudState(data) {
+  saveWorkouts(data.workouts || []);
+  saveProgram(data.program || {});
+  renderProgramTable();
+  updateTodayFocus();
+  updateExerciseSuggestions();
+  renderWorkouts();
+}
+
+function isEmptyState(workouts, program) {
+  const hasWorkouts = Boolean(workouts && workouts.length);
+  const hasProgram = Boolean(
+    program && Object.values(program).some((day) => day.label || (day.exercises && day.exercises.length))
+  );
+  return !hasWorkouts && !hasProgram;
+}
+
+async function initSync() {
+  const snapshot = await getDoc(syncDocRef);
+  const localIsEmpty = isEmptyState(loadWorkouts(), loadProgram());
+
+  if (snapshot.exists() && !(isEmptyState(snapshot.data().workouts, snapshot.data().program) && !localIsEmpty)) {
+    // Cloud has real data (or this device has none of its own to protect) — adopt it.
+    applyCloudState(snapshot.data());
+  } else {
+    // Cloud is empty but this device already has local data — keep it and push it up instead.
+    renderProgramTable();
+    updateTodayFocus();
+    updateExerciseSuggestions();
+    renderWorkouts();
+    pushStateToCloud();
+  }
+
+  onSnapshot(syncDocRef, (snap) => {
+    if (snap.exists()) {
+      applyCloudState(snap.data());
+    }
+  });
 }
 
 function csvEscape(value) {
@@ -195,6 +270,7 @@ document.getElementById("save-program").addEventListener("click", () => {
   saveProgram(program);
   updateTodayFocus();
   updateExerciseSuggestions();
+  pushStateToCloud();
 });
 
 document.getElementById("export-csv").addEventListener("click", exportCSV);
@@ -213,7 +289,4 @@ document.getElementById("workout-form").addEventListener("submit", (event) => {
   dateInput.value = date;
 });
 
-renderProgramTable();
-updateTodayFocus();
-updateExerciseSuggestions();
-renderWorkouts();
+initSync();
