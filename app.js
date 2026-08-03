@@ -1,9 +1,15 @@
 const STORAGE_KEY = "workouts";
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const PROGRAM_KEY = "program";
+
+// Indexed by Date.getDay() (0 = Sunday), per the JS spec — do not reorder.
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+// Display/iteration order for the program table, starting the week on Monday.
+const DISPLAY_DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 function dayNameForDate(dateStr) {
   const [year, month, day] = dateStr.split("-").map(Number);
-  return DAY_NAMES[new Date(year, month - 1, day).getDay()];
+  return WEEKDAY_NAMES[new Date(year, month - 1, day).getDay()];
 }
 
 function loadWorkouts() {
@@ -13,6 +19,82 @@ function loadWorkouts() {
 
 function saveWorkouts(workouts) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts));
+}
+
+function loadProgram() {
+  const raw = localStorage.getItem(PROGRAM_KEY);
+  return raw ? JSON.parse(raw) : {};
+}
+
+function saveProgram(program) {
+  localStorage.setItem(PROGRAM_KEY, JSON.stringify(program));
+}
+
+function renderProgramTable() {
+  const body = document.getElementById("program-body");
+  body.innerHTML = "";
+  const program = loadProgram();
+
+  DISPLAY_DAY_ORDER.forEach((day) => {
+    const row = document.createElement("tr");
+
+    const dayCell = document.createElement("td");
+    dayCell.textContent = day;
+
+    const labelInput = document.createElement("input");
+    labelInput.type = "text";
+    labelInput.placeholder = "e.g. Push Day";
+    labelInput.className = "program-label";
+    labelInput.dataset.day = day;
+    labelInput.value = program[day]?.label || "";
+    const labelCell = document.createElement("td");
+    labelCell.appendChild(labelInput);
+
+    const exercisesInput = document.createElement("input");
+    exercisesInput.type = "text";
+    exercisesInput.placeholder = "Bench Press, Overhead Press, ...";
+    exercisesInput.className = "program-exercises";
+    exercisesInput.dataset.day = day;
+    exercisesInput.value = (program[day]?.exercises || []).join(", ");
+    const exercisesCell = document.createElement("td");
+    exercisesCell.appendChild(exercisesInput);
+
+    row.appendChild(dayCell);
+    row.appendChild(labelCell);
+    row.appendChild(exercisesCell);
+    body.appendChild(row);
+  });
+}
+
+function programForDay(day) {
+  const program = loadProgram();
+  return program[day] || { label: "", exercises: [] };
+}
+
+function updateTodayFocus() {
+  const day = dayNameForDate(dateInput.value);
+  const entry = programForDay(day);
+  const focusEl = document.getElementById("today-focus");
+
+  if (entry.label || entry.exercises.length) {
+    const exercisesText = entry.exercises.length ? `: ${entry.exercises.join(", ")}` : "";
+    focusEl.textContent = `${day} — ${entry.label || "No focus set"}${exercisesText}`;
+  } else {
+    focusEl.textContent = `${day} — no program set`;
+  }
+}
+
+function updateExerciseSuggestions() {
+  const day = dayNameForDate(dateInput.value);
+  const entry = programForDay(day);
+  const datalist = document.getElementById("exercise-suggestions");
+  datalist.innerHTML = "";
+
+  entry.exercises.forEach((exercise) => {
+    const option = document.createElement("option");
+    option.value = exercise;
+    datalist.appendChild(option);
+  });
 }
 
 function renderWorkouts() {
@@ -26,8 +108,8 @@ function renderWorkouts() {
       workout.date,
       dayNameForDate(workout.date),
       workout.exercise,
-      workout.sets,
-      workout.reps,
+      workout.set1 ?? "—",
+      workout.set2 ?? "—",
       workout.weight ? `${workout.weight}kg` : "—",
     ];
 
@@ -62,21 +144,76 @@ function removeWorkout(index) {
   renderWorkouts();
 }
 
+function csvEscape(value) {
+  const str = String(value);
+  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+function exportCSV() {
+  const header = ["Date", "Day", "Exercise", "Set 1", "Set 2", "Weight"];
+  const rows = loadWorkouts().map((workout) => [
+    workout.date,
+    dayNameForDate(workout.date),
+    workout.exercise,
+    workout.set1 ?? "",
+    workout.set2 ?? "",
+    workout.weight ?? "",
+  ]);
+
+  const csv = [header, ...rows].map((row) => row.map(csvEscape).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "workouts.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 const dateInput = document.getElementById("date");
 dateInput.value = new Date().toISOString().slice(0, 10);
+
+dateInput.addEventListener("change", () => {
+  updateTodayFocus();
+  updateExerciseSuggestions();
+});
+
+document.getElementById("save-program").addEventListener("click", () => {
+  const program = {};
+
+  DISPLAY_DAY_ORDER.forEach((day) => {
+    const label = document.querySelector(`.program-label[data-day="${day}"]`).value.trim();
+    const exercises = document
+      .querySelector(`.program-exercises[data-day="${day}"]`)
+      .value.split(",")
+      .map((exercise) => exercise.trim())
+      .filter(Boolean);
+    program[day] = { label, exercises };
+  });
+
+  saveProgram(program);
+  updateTodayFocus();
+  updateExerciseSuggestions();
+});
+
+document.getElementById("export-csv").addEventListener("click", exportCSV);
 
 document.getElementById("workout-form").addEventListener("submit", (event) => {
   event.preventDefault();
 
   const date = dateInput.value;
   const exercise = document.getElementById("exercise").value.trim();
-  const sets = Number(document.getElementById("sets").value);
-  const reps = Number(document.getElementById("reps").value);
+  const set1 = document.getElementById("set1").value.trim();
+  const set2 = document.getElementById("set2").value.trim() || null;
   const weight = Number(document.getElementById("weight").value) || null;
 
-  addWorkout({ date, exercise, sets, reps, weight });
+  addWorkout({ date, exercise, set1, set2, weight });
   event.target.reset();
   dateInput.value = date;
 });
 
+renderProgramTable();
+updateTodayFocus();
+updateExerciseSuggestions();
 renderWorkouts();

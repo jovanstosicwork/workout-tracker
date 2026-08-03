@@ -23,6 +23,64 @@ h1 {
   margin-top: 0;
 }
 
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+
+#program-section {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #eee;
+}
+
+#program-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 0.75rem;
+}
+
+#program-table th,
+#program-table td {
+  text-align: left;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+#program-table input {
+  width: 100%;
+  padding: 0.4rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+#save-program,
+#export-csv {
+  padding: 0.5rem 1rem;
+  background: #2d6cdf;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#save-program:hover,
+#export-csv:hover {
+  background: #1f56b8;
+}
+
+#today-focus {
+  color: #444;
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.table-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
 #workout-form {
   display: flex;
   flex-wrap: wrap;
