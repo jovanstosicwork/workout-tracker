@@ -188,12 +188,23 @@ function applyCloudState(data) {
   renderWorkouts();
 }
 
+function isEmptyState(workouts, program) {
+  const hasWorkouts = Boolean(workouts && workouts.length);
+  const hasProgram = Boolean(
+    program && Object.values(program).some((day) => day.label || (day.exercises && day.exercises.length))
+  );
+  return !hasWorkouts && !hasProgram;
+}
+
 async function initSync() {
   const snapshot = await getDoc(syncDocRef);
+  const localIsEmpty = isEmptyState(loadWorkouts(), loadProgram());
 
-  if (snapshot.exists()) {
+  if (snapshot.exists() && !(isEmptyState(snapshot.data().workouts, snapshot.data().program) && !localIsEmpty)) {
+    // Cloud has real data (or this device has none of its own to protect) — adopt it.
     applyCloudState(snapshot.data());
   } else {
+    // Cloud is empty but this device already has local data — keep it and push it up instead.
     renderProgramTable();
     updateTodayFocus();
     updateExerciseSuggestions();
