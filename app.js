@@ -108,8 +108,8 @@ function renderWorkouts() {
       workout.date,
       dayNameForDate(workout.date),
       workout.exercise,
-      workout.sets,
-      workout.reps,
+      workout.set1 ?? "—",
+      workout.set2 ?? "—",
       workout.weight ? `${workout.weight}kg` : "—",
     ];
 
@@ -150,13 +150,13 @@ function csvEscape(value) {
 }
 
 function exportCSV() {
-  const header = ["Date", "Day", "Exercise", "Sets", "Reps", "Weight"];
+  const header = ["Date", "Day", "Exercise", "Set 1", "Set 2", "Weight"];
   const rows = loadWorkouts().map((workout) => [
     workout.date,
     dayNameForDate(workout.date),
     workout.exercise,
-    workout.sets,
-    workout.reps,
+    workout.set1 ?? "",
+    workout.set2 ?? "",
     workout.weight ?? "",
   ]);
 
@@ -204,11 +204,11 @@ document.getElementById("workout-form").addEventListener("submit", (event) => {
 
   const date = dateInput.value;
   const exercise = document.getElementById("exercise").value.trim();
-  const sets = Number(document.getElementById("sets").value);
-  const reps = Number(document.getElementById("reps").value);
+  const set1 = document.getElementById("set1").value.trim();
+  const set2 = document.getElementById("set2").value.trim() || null;
   const weight = Number(document.getElementById("weight").value) || null;
 
-  addWorkout({ date, exercise, sets, reps, weight });
+  addWorkout({ date, exercise, set1, set2, weight });
   event.target.reset();
   dateInput.value = date;
 });
