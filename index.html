@@ -10,14 +10,36 @@
   <main class="container">
     <h1>Workout Tracker</h1>
 
+    <section id="program-section">
+      <h2>Weekly Program</h2>
+      <table id="program-table">
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Focus</th>
+            <th>Exercises</th>
+          </tr>
+        </thead>
+        <tbody id="program-body"></tbody>
+      </table>
+      <button id="save-program" type="button">Save Program</button>
+    </section>
+
+    <p id="today-focus"></p>
+
     <form id="workout-form">
       <input type="date" id="date" required>
-      <input type="text" id="exercise" placeholder="Exercise (e.g. Squat)" required>
+      <input type="text" id="exercise" placeholder="Exercise (e.g. Squat)" list="exercise-suggestions" required>
+      <datalist id="exercise-suggestions"></datalist>
       <input type="number" id="sets" placeholder="Sets" min="1" required>
       <input type="number" id="reps" placeholder="Reps" min="1" required>
       <input type="number" id="weight" placeholder="Weight (kg)" min="0" step="0.5">
       <button type="submit">Add</button>
     </form>
+
+    <div class="table-actions">
+      <button id="export-csv" type="button">Export CSV</button>
+    </div>
 
     <table id="workout-table">
       <thead>
